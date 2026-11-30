@@ -14,9 +14,13 @@ inputs:
     required: false
     default: ""
   requested-ttl-seconds:
-    description: Requested Wax ingest credential TTL, capped by Gatekeeper.
+    description: >-
+      Requested lifetime of the CI ingest credential, in seconds. The default,
+      21600 (6 hours), is the longest a GitHub-hosted job runs: the credential
+      is not renewed during a job, so it should outlast the job. The issuer
+      may cap it.
     required: false
-    default: "900"
+    default: "21600"
   runtime-url:
     description: Optional override for the Linux CI runtime archive URL.
     required: false
@@ -26,7 +30,9 @@ inputs:
     required: false
     default: ""
   runtime-signature-url:
-    description: Optional override for the Linux CI runtime archive signature URL.
+    description: >-
+      Optional override for the Linux CI runtime archive's Sigstore bundle URL
+      (the `.cosign.bundle` beside the archive).
     required: false
     default: ""
   runtime-signing-identity:
