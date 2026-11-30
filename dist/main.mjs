@@ -114,7 +114,9 @@ function readInputs(env) {
     }),
     tokenExchangePath: getInput(env, "token-exchange-path", { defaultValue: "/v1/token/exchange" }),
     oidcAudience: getInput(env, "oidc-audience"),
-    requestedTtlSeconds: getIntegerInput(env, "requested-ttl-seconds", 900),
+    // A whole GitHub-hosted job: the CI service has nothing to renew a
+    // credential with, so it asks for one that outlasts the job.
+    requestedTtlSeconds: getIntegerInput(env, "requested-ttl-seconds", 21600),
     runtimeUrl: getInput(env, "runtime-url"),
     runtimeSha256: getInput(env, "runtime-sha256"),
     runtimeSignatureUrl: getInput(env, "runtime-signature-url"),

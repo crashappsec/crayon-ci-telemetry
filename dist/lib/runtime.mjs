@@ -92,19 +92,33 @@ export async function verifySignature(runtime, archivePath, options = {}) {
   if (!runtime.signatureUrl) {
     throw new Error("Runtime attestation verification is not implemented yet; provide runtime-signature-url");
   }
-  const signaturePath = `${archivePath}.sig`;
-  await downloadRuntime(runtime.signatureUrl, signaturePath, options.fetchImpl || fetch);
-  await run("cosign", [
-    "verify-blob",
-    "--certificate-identity",
-    runtime.signingIdentity,
-    "--certificate-oidc-issuer",
-    "https://token.actions.githubusercontent.com",
-    "--signature",
-    signaturePath,
-    archivePath
-  ]);
+  // signature_url names the runtime's Sigstore bundle (`<archive>.cosign.bundle`,
+  // written by `cosign sign-blob --bundle`): the signature, the signing
+  // certificate and its transparency-log proof. A bare signature cannot be
+  // verified: cosign checks a keyless signature against its certificate, and
+  // refuses `verify-blob` without --key, --certificate or --bundle.
+  const bundlePath = `${archivePath}.cosign.bundle`;
+  await downloadRuntime(runtime.signatureUrl, bundlePath, options.fetchImpl || fetch);
+  await (options.runImpl || run)("cosign", cosignVerifyArgs(runtime.signingIdentity, bundlePath, archivePath));
   return "cosign";
+}
+
+export const GITHUB_ACTIONS_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
+
+// The runtime is signed keylessly by a GitHub Actions workflow, so the
+// certificate must name that workflow (the signing identity) and GitHub's
+// token issuer.
+export function cosignVerifyArgs(signingIdentity, bundlePath, archivePath) {
+  return [
+    "verify-blob",
+    "--bundle",
+    bundlePath,
+    "--certificate-identity",
+    signingIdentity,
+    "--certificate-oidc-issuer",
+    GITHUB_ACTIONS_OIDC_ISSUER,
+    archivePath
+  ];
 }
 
 export async function extractRuntimeArchive(archivePath, runtimeDir) {
