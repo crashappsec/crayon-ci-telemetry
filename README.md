@@ -55,6 +55,12 @@ jobs:
 `gatekeeper-base` points at Gatekeeper. `token-exchange-path` defaults to
 `/v1/token/exchange`. `oidc-audience` defaults to `gatekeeper-base`.
 
+`requested-ttl-seconds` is the lifetime the action asks for its CI ingest
+credential. It defaults to 21600 (6 hours), the longest a GitHub-hosted job
+runs. The credential is not renewed during the job, so it should outlast the
+job; the issuer may grant less. A self-hosted job that runs longer should ask
+for more.
+
 `runtime-url`, `runtime-sha256`, `runtime-signature-url`, and
 `runtime-signing-identity` are development overrides. In normal customer use,
 Gatekeeper returns runtime metadata in the CI ingest credential response.
@@ -64,6 +70,28 @@ must leave it false.
 
 `dry-run` performs OIDC exchange and runtime metadata validation without
 starting the Wax CI service or Linux CI sensor stub.
+
+## Runtime Verification
+
+Before it starts anything from the Linux CI runtime archive, the main step
+checks the archive's SHA-256 and its keyless Sigstore signature:
+
+```sh
+cosign verify-blob \
+  --bundle crayon-linux-ci-runtime-x64.tar.zst.cosign.bundle \
+  --certificate-identity "$SIGNING_IDENTITY" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  crayon-linux-ci-runtime-x64.tar.zst
+```
+
+`linux_ci_runtime.signature_url` (or `runtime-signature-url`) is the URL of
+the archive's Sigstore bundle, `<archive>.cosign.bundle`: the signature, the
+signing certificate and its transparency-log proof, as `cosign sign-blob
+--bundle` writes it. A bare signature file cannot be verified this way.
+`linux_ci_runtime.signing_identity` (or `runtime-signing-identity`) is the
+workflow that signed the archive, as its certificate names it. `cosign` must
+be on the runner's `PATH`, for example from `sigstore/cosign-installer`. An
+archive that fails either check is not started.
 
 ## Environment
 
